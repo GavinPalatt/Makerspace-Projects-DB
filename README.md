@@ -30,3 +30,89 @@ db.execute("CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, name TE
 db.close()
 
 HTTPServer(("", 8080), Server).serve_forever()
+
+<html>
+<body>
+
+<h1>Students Projects Database</h1>
+<button onclick="addRow()">Add Project</button>
+<input id="search" placeholder="Search projects...">
+<span id="status">Loading...</span>
+
+<table border="1">
+<tr>
+<th>Name</th><th>Materials</th><th>Equipment</th><th>Time</th>
+<th>Supplies</th><th>Link</th><th>Person</th>
+<th>Contribution</th><th>Cost</th><th>Delete</th>
+</tr>
+<tbody id="body"></tbody>
+</table>
+
+<script>
+let body = document.getElementById("body");
+let status = document.getElementById("status");
+let timer;
+
+function addRow(values = []) {
+    let row = body.insertRow();
+    for (let i = 0; i < 9; i++) {
+        let input = document.createElement("input");
+        input.value = values[i] || "";
+        row.insertCell().append(input);
+    }
+
+    let button = document.createElement("button");
+    button.innerText = "X";
+    button.onclick = () => {
+        row.remove();
+        save();
+    };
+    row.insertCell().append(button);
+    save();
+}
+
+async function load() {
+    let rows = await (await fetch("/projects")).json();
+    body.innerHTML = "";
+    rows.forEach(row => addRow(row.slice(1)));
+    status.innerText = "Loaded";
+}
+
+async function save() {
+    clearTimeout(timer);
+    status.innerText = "Not saved";
+
+    timer = setTimeout(async () => {
+        status.innerText = "Saving...";
+        let rows = [...body.rows].map(row =>
+            [...row.querySelectorAll("input")].map(input => input.value)
+        );
+
+        try {
+            let response = await fetch("/projects", {
+                method: "POST",
+                body: JSON.stringify(rows)
+            });
+            status.innerText = response.ok ? "Saved" : "Not saved";
+        } catch {
+            status.innerText = "Not saved";
+        }
+    }, 500);
+}
+
+document.getElementById("search").oninput = function() {
+    let search = this.value.toLowerCase();
+
+    [...body.rows].forEach(row => {
+        row.style.display = [...row.querySelectorAll("input")]
+            .some(input => input.value.toLowerCase().includes(search))
+            ? "" : "none";
+    });
+};
+
+body.oninput = save;
+
+load();
+</script>
+</body>
+</html>
